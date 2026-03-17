@@ -269,9 +269,6 @@ angular.module('client').controller('clientController', ['$scope', '$routeParams
                 client.sendKeyEvent(0, keysym);
             };
             
-            // Check if multi-line (needs bracketed paste for terminals that support it)
-            var isMultiLine = text.indexOf('\n') !== -1 || text.indexOf('\r') !== -1;
-            
             // Convert to array of keysyms first to avoid issues during iteration
             var keysyms = [];
             for (var i = 0; i < text.length; i++) {
@@ -287,30 +284,6 @@ angular.module('client').controller('clientController', ['$scope', '$routeParams
             var delay = 5; // ms between batches
             var index = 0;
             
-            var sendBracketedPasteStart = function() {
-                if (isMultiLine) {
-                    // Send bracketed paste start: ESC[200~
-                    sendKey(0xFF1B); // ESC
-                    sendKey(0x5B);   // [
-                    sendKey(0x32);   // 2
-                    sendKey(0x30);   // 0
-                    sendKey(0x30);   // 0
-                    sendKey(0x7E);   // ~
-                }
-            };
-            
-            var sendBracketedPasteEnd = function() {
-                if (isMultiLine) {
-                    // Send bracketed paste end: ESC[201~
-                    sendKey(0xFF1B); // ESC
-                    sendKey(0x5B);   // [
-                    sendKey(0x32);   // 2
-                    sendKey(0x30);   // 0
-                    sendKey(0x31);   // 1
-                    sendKey(0x7E);   // ~
-                }
-            };
-            
             var sendNextBatch = function() {
                 var endIndex = Math.min(index + batchSize, keysyms.length);
                 
@@ -323,14 +296,10 @@ angular.module('client').controller('clientController', ['$scope', '$routeParams
                 if (index < keysyms.length) {
                     // Schedule next batch
                     setTimeout(sendNextBatch, delay);
-                } else {
-                    // All done, send bracketed paste end
-                    sendBracketedPasteEnd();
                 }
             };
             
             // Start sending
-            sendBracketedPasteStart();
             sendNextBatch();
             
         }).catch(function(err) {

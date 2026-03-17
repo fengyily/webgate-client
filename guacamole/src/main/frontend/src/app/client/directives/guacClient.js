@@ -697,11 +697,13 @@ angular.module('client').directive('guacClient', [function guacClient() {
                 }
                 
                 // Detect Ctrl+C or CMD+C
+                // Skip copy detection during programmatic type() operations (e.g. paste),
+                // otherwise 'C' characters in pasted text get swallowed.
                 // C key: c=0x0063, C=0x0043; Control char: ETX=0x03 or 0xFF03
                 var isCKey = (keysym === 0x0063 || keysym === 0x0043);
                 var isCtrlCChar = (keysym === 0x03 || keysym === 0xFF03);
                 var copyModifierPressed = ctrlPressed || metaPressed;
-                var isCopyShortcut = (copyModifierPressed && isCKey) || isCtrlCChar;
+                var isCopyShortcut = !keyboard.typing && ((copyModifierPressed && isCKey) || isCtrlCChar);
                 
                 if (isCopyShortcut) {
                     // If there's content to copy -> copy and don't send to remote

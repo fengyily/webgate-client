@@ -607,6 +607,15 @@ Guacamole.Keyboard = function Keyboard(element) {
     this.modifiers = new Guacamole.Keyboard.ModifierState();
 
     /**
+     * Whether a programmatic type() operation is currently in progress
+     * (e.g. pasting text). When true, individual character events should
+     * not be treated as keyboard shortcuts.
+     *
+     * @type {!boolean}
+     */
+    this.typing = false;
+
+    /**
      * Whether a paste operation is pending. This is set to true when
      * Ctrl+V/Cmd+V is detected.
      *
@@ -936,6 +945,11 @@ Guacamole.Keyboard = function Keyboard(element) {
      */
     this.type = function type(str) {
 
+        // Mark that a programmatic type operation is in progress, so that
+        // downstream handlers (e.g. copy shortcut detection) do not
+        // misinterpret individual characters as keyboard shortcuts.
+        guac_keyboard.typing = true;
+
         /**
          * Types a single character by pressing and releasing its corresponding key.
          *
@@ -972,24 +986,17 @@ Guacamole.Keyboard = function Keyboard(element) {
             }
         };
 
-        // Check if the string contains newlines (indicating a paste operation)
-        var isMultiLine = str.indexOf('\n') !== -1 || str.indexOf('\r') !== -1;
+        // Type the content directly without bracketed paste mode sequences.
+        // Bracketed paste mode (ESC[200~ / ESC[201~) must be explicitly enabled
+        // by the remote shell (via ESC[?2004h). Since the Guacamole client has
+        // no way to know whether the remote terminal has enabled it, sending
+        // these sequences unconditionally causes garbage characters (e.g. "0~")
+        // to appear when the remote terminal doesn't support or hasn't enabled
+        // bracketed paste mode.
+        typeString(str);
 
-        if (isMultiLine) {
-            // Send bracketed paste start sequence: ESC[200~
-            typeChar(0x1B); // ESC
-            typeString('[200~');
-
-            // Type the actual content
-            typeString(str);
-
-            // Send bracketed paste end sequence: ESC[201~
-            typeChar(0x1B); // ESC
-            typeString('[201~');
-        } else {
-            // For single-line text, type normally without bracketed paste
-            typeString(str);
-        }
+        // Clear the typing flag now that the programmatic type is complete
+        guac_keyboard.typing = false;
 
     };
 
